@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, PlusCircle, CheckCircle2, ShieldCheck, CreditCard, Building2, Smartphone } from 'lucide-react';
+import { X, PlusCircle, CheckCircle2, ShieldCheck, CreditCard, Building2, QrCode, Download, ZoomIn } from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
 import confetti from 'canvas-confetti';
 
@@ -10,6 +10,8 @@ interface TopUpModalProps {
   currentSaldo: number;
 }
 
+const QRIS_IMAGE_PATH = '/assets/aistudio/QR_65f4c815.jpeg';
+
 export const TopUpModal: React.FC<TopUpModalProps> = ({
   isOpen,
   onClose,
@@ -18,24 +20,31 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({
 }) => {
   const [selectedAmount, setSelectedAmount] = useState<number>(1000000);
   const [customAmount, setCustomAmount] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<string>('SNAP-VA-BSI');
+  const [paymentMethod, setPaymentMethod] = useState<string>('SNAP-QRIS');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isQrZoomed, setIsQrZoomed] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
   const presetAmounts = [500000, 1000000, 2500000, 5000000, 10000000];
+  const activeAmount = customAmount ? parseInt(customAmount.replace(/\D/g, ''), 10) || 0 : selectedAmount;
 
   const handleConfirm = () => {
-    const finalAmount = customAmount ? parseInt(customAmount.replace(/\D/g, ''), 10) : selectedAmount;
+    const finalAmount = activeAmount;
     if (!finalAmount || isNaN(finalAmount) || finalAmount < 50000) {
       alert('Minimal setoran adalah Rp 50.000');
       return;
     }
 
+    const methodLabel =
+      paymentMethod === 'SNAP-QRIS'
+        ? 'QRIS Bank Sururi (NMID: ID1026647560154)'
+        : paymentMethod;
+
     setIsProcessing(true);
     setTimeout(() => {
       setIsProcessing(false);
-      onTopUp(finalAmount, paymentMethod);
+      onTopUp(finalAmount, methodLabel);
       confetti({
         particleCount: 80,
         spread: 70,
@@ -57,7 +66,7 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({
             </div>
             <div>
               <h3 className="font-bold text-base text-white">Top Up Tabungan Umroh</h3>
-              <p className="text-xs text-amber-200/80">Setoran Aman Terintegrasi SNAP BI</p>
+              <p className="text-xs text-amber-200/80">Setoran Aman Terintegrasi SNAP BI & QRIS</p>
             </div>
           </div>
           <button
@@ -136,9 +145,9 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({
             <label className="text-xs font-bold text-stone-600 block mb-2">Metode Penyetoran Syariah</label>
             <div className="space-y-2">
               {[
+                { id: 'SNAP-QRIS', name: 'QRIS Syariah Bank Sururi', sub: 'Bank sururi, Service • Scan semua M-Banking & E-Wallet', icon: QrCode },
                 { id: 'SNAP-VA-BSI', name: 'Virtual Account Bank Syariah Indonesia (BSI)', sub: 'SNAP BI Instant Settlement', icon: Building2 },
                 { id: 'SNAP-VA-BCA', name: 'Virtual Account BCA Syariah', sub: 'Otomatis Verifikasi 24/7', icon: Building2 },
-                { id: 'SNAP-QRIS', name: 'QRIS Syariah Sururi', sub: 'Scan dari aplikasi mobile banking apa saja', icon: Smartphone },
                 { id: 'DEBET-INTERNAL', name: 'Pindah Buku Rekening Giro/Tabungan Utama', sub: 'Bebas biaya administrasi', icon: CreditCard },
               ].map((m) => (
                 <label
@@ -169,6 +178,54 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({
             </div>
           </div>
 
+          {/* Kartu Kode QRIS Pembayaran Bank Sururi */}
+          {paymentMethod === 'SNAP-QRIS' && (
+            <div className="bg-gradient-to-b from-emerald-50 to-white rounded-2xl p-4 border-2 border-emerald-600/30 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                    QRIS Resmi Standar Nasional
+                  </span>
+                  <h4 className="font-black text-sm text-stone-900 mt-1">Bank sururi, Service</h4>
+                  <p className="text-[11px] font-mono text-stone-500">NMID: ID1026647560154 • A01</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-stone-500 block">Nominal Bayar</span>
+                  <span className="text-sm font-black text-emerald-900">{formatRupiah(activeAmount)}</span>
+                </div>
+              </div>
+
+              <div
+                onClick={() => setIsQrZoomed(true)}
+                className="relative bg-white rounded-2xl p-2 border border-stone-200 shadow-inner cursor-zoom-in group overflow-hidden"
+              >
+                <img
+                  src={QRIS_IMAGE_PATH}
+                  alt="QRIS Bank Sururi Service - NMID ID1026647560154"
+                  className="w-full max-h-72 object-contain mx-auto rounded-xl"
+                />
+                <div className="mt-2 flex items-center justify-center space-x-1.5 text-[11px] font-semibold text-emerald-800">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>Ketuk gambar QR untuk memperbesar</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <p className="text-[11px] text-stone-600 leading-snug flex-1">
+                  Scan menggunakan BSI Mobile, Livin', BCA Mobile, BRImo, GoPay, OVO, atau DANA lalu tekan tombol konfirmasi.
+                </p>
+                <a
+                  href={QRIS_IMAGE_PATH}
+                  download="QRIS-Bank-Sururi.jpeg"
+                  className="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 text-[11px] font-bold flex items-center space-x-1 shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh QR</span>
+                </a>
+              </div>
+            </div>
+          )}
+
           <div className="bg-amber-50 rounded-xl p-3 border border-amber-200/80 flex items-start space-x-2">
             <ShieldCheck className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
             <p className="text-[11px] text-amber-900 leading-relaxed">
@@ -195,11 +252,46 @@ export const TopUpModal: React.FC<TopUpModalProps> = ({
             {isProcessing ? (
               <span>Memproses...</span>
             ) : (
-              <span>Konfirmasi Setoran</span>
+              <span>{paymentMethod === 'SNAP-QRIS' ? 'Saya Sudah Bayar' : 'Konfirmasi Setoran'}</span>
             )}
           </button>
         </div>
       </div>
+
+      {/* Modal Zoom Gambar QRIS */}
+      {isQrZoomed && (
+        <div
+          onClick={() => setIsQrZoomed(false)}
+          className="fixed inset-0 z-[60] bg-black/85 flex flex-col items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl p-4 max-w-sm w-full shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="font-black text-sm text-stone-900">QRIS Bank sururi, Service</h4>
+                <p className="text-[11px] font-mono text-stone-500">NMID: ID1026647560154 • A01</p>
+              </div>
+              <button
+                onClick={() => setIsQrZoomed(false)}
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={QRIS_IMAGE_PATH}
+              alt="QRIS Bank Sururi"
+              className="w-full rounded-2xl border border-stone-200"
+            />
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+              <span className="text-[11px] text-emerald-800">Nominal Pembayaran:</span>
+              <p className="font-black text-base text-emerald-950">{formatRupiah(activeAmount)}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

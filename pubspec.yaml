@@ -17,3 +17,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - public/assets/aistudio/QR_65f4c815.jpeg

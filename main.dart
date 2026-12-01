@@ -505,7 +505,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return 'Rp ' +
         val.toInt().toString().replaceAllMapped(
               RegExp(r'(\\d{1,3})(?=(\\d{3})+(?!\\d))'),
-              (Match m) => '\${m[1]}.',
+              (Match m) => '${m[1]}.',
             );
   }
 
@@ -518,7 +518,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: BankSururiTheme.emeraldPrimary,
-        content: Text('Assalamu\\'alaikum, \${loggedUser.name}! Berhasil masuk.'),
+        content: Text('Assalamu\'alaikum, ${loggedUser.name}! Berhasil masuk.'),
       ),
     );
   }
@@ -533,7 +533,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: BankSururiTheme.emeraldPrimary,
-        content: Text('Alhamdulillah! Rekening Umroh \${newUser.accountNumber} berhasil dibuka.'),
+        content: Text('Alhamdulillah! Rekening Umroh ${newUser.accountNumber} berhasil dibuka.'),
       ),
     );
   }
@@ -560,20 +560,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  void handleTopUp(double amount) {
+  void handleTopUp(double amount, {String method = 'QRIS Bank Sururi'}) {
     setState(() {
       user.saldoUtama += amount;
       transactions.insert(
         0,
         TransactionRecord(
-          id: 'TRX-\${DateTime.now().millisecondsSinceEpoch}',
-          title: 'Top Up Mandiri Tabungan',
+          id: 'TRX-${DateTime.now().millisecondsSinceEpoch}',
+          title: 'Top Up Tabungan ($method)',
           type: 'topup',
           date: 'Hari ini',
           amount: amount,
           status: 'Berhasil',
-          referenceNo: 'TU-SRR-\${DateTime.now().millisecond}',
-          description: 'Setoran instan syariah via SNAP BI',
+          referenceNo: method.contains('QRIS')
+              ? 'QRIS-${DateTime.now().millisecond}'
+              : 'TU-SRR-${DateTime.now().millisecond}',
+          description: method.contains('QRIS')
+              ? 'Setoran via QRIS Bank sururi, Service (NMID: ID1026647560154)'
+              : 'Setoran instan syariah via SNAP BI VA',
         ),
       );
     });
@@ -589,7 +593,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Alhamdulillah! Top up \${formatRupiah(amount)} berhasil ditambahkan.',
+                'Alhamdulillah! Top up ${formatRupiah(amount)} via $method berhasil ditambahkan.',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -618,15 +622,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  void handleBookingSnapBi(TravelPackage package) {
-    if (user.saldoUtama < package.price) {
+  void handleBookingSnapBi(TravelPackage package, {String paymentMethod = 'SALDO'}) {
+    if (paymentMethod == 'SALDO' && user.saldoUtama < package.price) {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Saldo Belum Mencukupi'),
           content: Text(
-            'Saldo tabungan saat ini \${formatRupiah(user.saldoUtama)} belum mencukupi biaya paket \${formatRupiah(package.price)}. Silakan lakukan Top Up terlebih dahulu.',
+            'Saldo tabungan saat ini ${formatRupiah(user.saldoUtama)} belum mencukupi biaya paket ${formatRupiah(package.price)}. Anda dapat Top Up terlebih dahulu atau membayar langsung menggunakan QRIS Bank Sururi.',
           ),
           actions: [
             TextButton(
@@ -647,31 +651,40 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
 
     setState(() {
-      user.saldoUtama -= package.price;
+      if (paymentMethod == 'SALDO') {
+        user.saldoUtama -= package.price;
+      }
+      final bool isQris = paymentMethod == 'QRIS';
       latestVoucher = EVoucher(
-        bookingCode: 'SRR-UMR-\${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+        bookingCode: 'SRR-UMR-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
         pnrCode: 'SV-789XQ',
-        siskopatuhNo: 'SISKOPATUH-RI-\${DateTime.now().year}-99120',
+        siskopatuhNo: 'SISKOPATUH-RI-${DateTime.now().year}-99120',
         jamaahName: user.name,
         packageTitle: package.title,
         agencyName: package.agencyName,
         departureDate: package.departureDate,
         totalPaid: package.price,
-        snapReference: 'SNAP-BI-DIRECT-\${DateTime.now().millisecondsSinceEpoch}',
+        snapReference: isQris
+            ? 'QRIS-ID1026647560154-${DateTime.now().millisecond}'
+            : 'SNAP-BI-DIRECT-${DateTime.now().millisecondsSinceEpoch}',
         issuedDate: '16 Oktober 2026, 11:30 WIB',
       );
 
       transactions.insert(
         0,
         TransactionRecord(
-          id: 'TRX-\${DateTime.now().millisecondsSinceEpoch}',
-          title: 'Pelunasan Umroh: \${package.agencyName}',
+          id: 'TRX-${DateTime.now().millisecondsSinceEpoch}',
+          title: 'Pelunasan Umroh: ${package.agencyName}',
           type: 'booking',
           date: 'Hari ini',
           amount: package.price,
           status: 'Berhasil',
-          referenceNo: 'BK-SNAP-\${DateTime.now().millisecond}',
-          description: 'Pelunasan otomatis via Open API SNAP BI',
+          referenceNo: isQris
+              ? 'QRIS-${DateTime.now().millisecond}'
+              : 'BK-SNAP-${DateTime.now().millisecond}',
+          description: isQris
+              ? 'Pelunasan via QRIS Bank sururi, Service'
+              : 'Pelunasan otomatis via Open API SNAP BI',
         ),
       );
     });
@@ -685,9 +698,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => TopUpBottomSheet(
-        onTopUpConfirmed: (amount) {
+        onTopUpConfirmed: (amount, method) {
           Navigator.pop(ctx);
-          handleTopUp(amount);
+          handleTopUp(amount, method: method);
         },
         formatRupiah: formatRupiah,
       ),
@@ -714,9 +727,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         pkg: pkg,
         userSaldo: user.saldoUtama,
         formatRupiah: formatRupiah,
-        onConfirmBooking: () {
+        onConfirmBooking: (method) {
           Navigator.pop(ctx);
-          handleBookingSnapBi(pkg);
+          handleBookingSnapBi(pkg, paymentMethod: method);
         },
       ),
     );
@@ -948,12 +961,12 @@ class _AuthScreenWidgetState extends State<AuthScreenWidget> {
       return;
     }
 
-    final newAccountNo = '7701 8892 \${1000 + DateTime.now().millisecond}';
+    final newAccountNo = '7701 8892 ${1000 + DateTime.now().millisecond}';
     final newUser = UserSavingsProfile(
-      id: 'usr-\${DateTime.now().millisecondsSinceEpoch}',
+      id: 'usr-${DateTime.now().millisecondsSinceEpoch}',
       name: regNameCtrl.text.trim(),
       phone: regPhoneCtrl.text.trim(),
-      email: '\${regNameCtrl.text.trim().toLowerCase().replaceAll(' ', '.')}@sururi.id',
+      email: '${regNameCtrl.text.trim().toLowerCase().replaceAll(' ', '.')}@sururi.id',
       accountNumber: newAccountNo,
       isKycVerified: true,
       nik: regNikCtrl.text.trim(),
@@ -964,7 +977,7 @@ class _AuthScreenWidgetState extends State<AuthScreenWidget> {
       autodebetAktif: true,
       autodebetNominalPerBulan: (regTargetSavings / 12).ceilToDouble(),
       tanggalAutodebet: 25,
-      rekeningSumber: 'Tabungan Wadiah Utama - \$newAccountNo',
+      rekeningSumber: 'Tabungan Wadiah Utama - $newAccountNo',
       targetBulanSelesai: 'November 2027',
     );
 
@@ -1542,7 +1555,7 @@ class BerandaScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Assalamu\\'alaikum Warahmatullah,',
+                'Assalamu\'alaikum Warahmatullah,',
                 style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
               Container(
@@ -1573,7 +1586,7 @@ class BerandaScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'No. Rekening Umroh: \${user.accountNumber}',
+            'No. Rekening Umroh: ${user.accountNumber}',
             style: const TextStyle(color: Colors.white60, fontSize: 12, letterSpacing: 0.5),
           ),
         ],
@@ -1625,7 +1638,7 @@ class BerandaScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '\${user.progressPercent}% Terkumpul',
+                    '${user.progressPercent}% Terkumpul',
                     style: const TextStyle(
                       color: Color(0xFF8B6B00),
                       fontWeight: FontWeight.bold,
@@ -1675,11 +1688,11 @@ class BerandaScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Sisa Kekurangan: \${formatRupiah(user.targetTabungan - user.saldoUtama > 0 ? user.targetTabungan - user.saldoUtama : 0)}',
+                  'Sisa Kekurangan: ${formatRupiah(user.targetTabungan - user.saldoUtama > 0 ? user.targetTabungan - user.saldoUtama : 0)}',
                   style: const TextStyle(fontSize: 12, color: BankSururiTheme.textMuted),
                 ),
                 Text(
-                  'Estimasi: \${user.targetBulanSelesai}',
+                  'Estimasi: ${user.targetBulanSelesai}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: BankSururiTheme.emeraldPrimary),
                 ),
               ],
@@ -1732,12 +1745,12 @@ class BerandaScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '\${formatRupiah(user.autodebetNominalPerBulan)} / bulan (Tiap tgl \${user.tanggalAutodebet})',
+                  '${formatRupiah(user.autodebetNominalPerBulan)} / bulan (Tiap tgl ${user.tanggalAutodebet})',
                   style: const TextStyle(fontSize: 12, color: BankSururiTheme.textDark, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Sumber: \${user.rekeningSumber}',
+                  'Sumber: ${user.rekeningSumber}',
                   style: const TextStyle(fontSize: 11, color: BankSururiTheme.textMuted),
                 ),
               ],
@@ -1864,7 +1877,7 @@ class BerandaScreen extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 subtitle: Text(
-                  '\${tx.date} • \${tx.description}',
+                  '${tx.date} • ${tx.description}',
                   style: const TextStyle(fontSize: 11, color: BankSururiTheme.textMuted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2058,16 +2071,16 @@ class _KatalogTravelScreenState extends State<KatalogTravelScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    _buildTag(Icons.calendar_month, '\${pkg.durationDays} Hari'),
+                    _buildTag(Icons.calendar_month, '${pkg.durationDays} Hari'),
                     const SizedBox(width: 8),
                     _buildTag(Icons.flight, pkg.airline.split('(')[0].trim()),
                     const SizedBox(width: 8),
-                    _buildTag(Icons.star, 'Makkah \${pkg.makkahStars}★'),
+                    _buildTag(Icons.star, 'Makkah ${pkg.makkahStars}★'),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Keberangkatan: \${pkg.departureDate} (Sisa Kuota: \${pkg.quotaAvailable} seat)',
+                  'Keberangkatan: ${pkg.departureDate} (Sisa Kuota: ${pkg.quotaAvailable} seat)',
                   style: const TextStyle(fontSize: 12, color: BankSururiTheme.textMuted),
                 ),
                 const Divider(height: 24),
@@ -2231,7 +2244,7 @@ class _SimulasiAutodebetScreenState extends State<SimulasiAutodebetScreen> {
               children: [6, 12, 18, 24].map((m) {
                 final isSel = durationMonths == m;
                 return ChoiceChip(
-                  label: Text('\$m Bulan'),
+                  label: Text('$m Bulan'),
                   selected: isSel,
                   onSelected: (val) => setState(() => durationMonths = m),
                   selectedColor: BankSururiTheme.emeraldPrimary,
@@ -2265,7 +2278,7 @@ class _SimulasiAutodebetScreenState extends State<SimulasiAutodebetScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Selama \$durationMonths bulan ke depan secara otomatis',
+                    'Selama $durationMonths bulan ke depan secara otomatis',
                     style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
@@ -2275,7 +2288,7 @@ class _SimulasiAutodebetScreenState extends State<SimulasiAutodebetScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aktifkan Autodebet Otomatis', style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('Potong otomatis dari rekening sumber setiap tanggal \$debitDay'),
+              subtitle: Text('Potong otomatis dari rekening sumber setiap tanggal $debitDay'),
               value: autodebetActive,
               activeColor: BankSururiTheme.emeraldPrimary,
               onChanged: (val) => setState(() => autodebetActive = val),
@@ -2289,7 +2302,7 @@ class _SimulasiAutodebetScreenState extends State<SimulasiAutodebetScreen> {
                 children: [1, 5, 20, 25, 28].map((d) {
                   final isD = debitDay == d;
                   return ChoiceChip(
-                    label: Text('Tgl \$d'),
+                    label: Text('Tgl $d'),
                     selected: isD,
                     onSelected: (val) => setState(() => debitDay = d),
                     selectedColor: BankSururiTheme.emeraldPrimary,
@@ -2528,8 +2541,8 @@ class EkycDanSnapBiScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Booking ID: \${v.bookingCode}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                Text('PNR: \${v.pnrCode}', style: const TextStyle(color: BankSururiTheme.goldAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                Text('Booking ID: ${v.bookingCode}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                Text('PNR: ${v.pnrCode}', style: const TextStyle(color: BankSururiTheme.goldAccent, fontWeight: FontWeight.bold, fontSize: 12)),
               ],
             ),
           ],
@@ -2562,7 +2575,7 @@ class _BantuanLayananScreenState extends State<BantuanLayananScreen> {
   final List<ChatMessageItem> messages = [
     ChatMessageItem(
       sender: 'bot',
-      text: 'Assalamu\\'alaikum Warahmatullah. Selamat datang di Sururi Care 24/7. Ada yang bisa kami bantu seputar tabungan umroh atau katalog PPIU berizin Kemenag?',
+      text: 'Assalamu\'alaikum Warahmatullah. Selamat datang di Sururi Care 24/7. Ada yang bisa kami bantu seputar tabungan umroh atau katalog PPIU berizin Kemenag?',
       time: 'Baru saja',
     ),
   ];
@@ -2728,11 +2741,146 @@ class _BantuanLayananScreenState extends State<BantuanLayananScreen> {
 }
 
 /// ============================================================================
+/// HELPER WIDGET: KARTU PEMBAYARAN QRIS BANK SURURI
+/// ============================================================================
+
+class QrisPaymentCard extends StatelessWidget {
+  final String amountFormatted;
+  final String subtitle;
+
+  const QrisPaymentCard({
+    super.key,
+    required this.amountFormatted,
+    this.subtitle = 'Scan dari aplikasi BSI Mobile, Livin\', BCA Mobile, GoPay, OVO, atau DANA.',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: BankSururiTheme.emeraldPrimary.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: BankSururiTheme.emeraldPrimary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'QRIS RESMI STANDAR NASIONAL',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: BankSururiTheme.emeraldDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Bank sururi, Service',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: BankSururiTheme.textDark,
+                      ),
+                    ),
+                    const Text(
+                      'NMID: ID1026647560154 • A01',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: BankSururiTheme.textMuted,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    'Nominal Bayar',
+                    style: TextStyle(fontSize: 10, color: BankSururiTheme.textMuted),
+                  ),
+                  Text(
+                    amountFormatted,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: BankSururiTheme.emeraldPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.black12),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'public/assets/aistudio/QR_65f4c815.jpeg',
+                height: 240,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+                    child: Column(
+                      children: const [
+                        Icon(Icons.qr_code_2, size: 110, color: BankSururiTheme.emeraldDark),
+                        SizedBox(height: 8),
+                        Text(
+                          'QRIS Bank sururi, Service\nNMID: ID1026647560154 A01',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 11, color: BankSururiTheme.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ============================================================================
 /// 11. MODAL: TOP UP BOTTOM SHEET
 /// ============================================================================
 
 class TopUpBottomSheet extends StatefulWidget {
-  final Function(double) onTopUpConfirmed;
+  final Function(double, String) onTopUpConfirmed;
   final String Function(double) formatRupiah;
 
   const TopUpBottomSheet({
@@ -2747,11 +2895,17 @@ class TopUpBottomSheet extends StatefulWidget {
 
 class _TopUpBottomSheetState extends State<TopUpBottomSheet> {
   double selectedAmount = 1000000;
+  String selectedMethod = 'QRIS Bank Sururi';
   final List<double> presetAmounts = [500000, 1000000, 2500000, 5000000];
 
   @override
   Widget build(BuildContext context) {
+    final bool isQris = selectedMethod == 'QRIS Bank Sururi';
+
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.9,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -2762,86 +2916,129 @@ class _TopUpBottomSheetState extends State<TopUpBottomSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
+        top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text('Top Up Tabungan Umroh', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: BankSururiTheme.textDark)),
-          const SizedBox(height: 6),
-          const Text('Pilih nominal setoran untuk mempercepat pencapaian target ibadah.', style: TextStyle(fontSize: 12, color: BankSururiTheme.textMuted)),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: presetAmounts.map((amt) {
-              final isSel = selectedAmount == amt;
-              return ChoiceChip(
-                label: Text(widget.formatRupiah(amt)),
-                selected: isSel,
-                onSelected: (val) => setState(() => selectedAmount = amt),
-                selectedColor: BankSururiTheme.emeraldPrimary,
-                labelStyle: TextStyle(
-                  color: isSel ? Colors.white : BankSururiTheme.textDark,
-                  fontWeight: FontWeight.w700,
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.black12),
+            const SizedBox(height: 16),
+            const Text('Top Up Tabungan Umroh', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: BankSururiTheme.textDark)),
+            const SizedBox(height: 6),
+            const Text('Pilih nominal setoran & metode pembayaran syariah.', style: TextStyle(fontSize: 12, color: BankSururiTheme.textMuted)),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: presetAmounts.map((amt) {
+                final isSel = selectedAmount == amt;
+                return ChoiceChip(
+                  label: Text(widget.formatRupiah(amt)),
+                  selected: isSel,
+                  onSelected: (val) => setState(() => selectedAmount = amt),
+                  selectedColor: BankSururiTheme.emeraldPrimary,
+                  labelStyle: TextStyle(
+                    color: isSel ? Colors.white : BankSururiTheme.textDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                );
+              }).toList(),
             ),
-            child: Row(
-              children: const [
-                Icon(Icons.account_balance, color: BankSururiTheme.emeraldPrimary, size: 20),
-                SizedBox(width: 10),
+            const SizedBox(height: 16),
+            const Text('Metode Penyetoran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: BankSururiTheme.textDark)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
                 Expanded(
-                  child: Text(
-                    'Setoran otomatis via SNAP BI Virtual Account (BSI, BCA Syariah, Mandiri, Muamalat).',
-                    style: TextStyle(fontSize: 11, color: BankSururiTheme.textDark),
+                  child: ChoiceChip(
+                    label: const Center(child: Text('QRIS Bank Sururi')),
+                    selected: isQris,
+                    onSelected: (_) => setState(() => selectedMethod = 'QRIS Bank Sururi'),
+                    selectedColor: BankSururiTheme.emeraldPrimary,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: isQris ? Colors.white : BankSururiTheme.textDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Virtual Account')),
+                    selected: !isQris,
+                    onSelected: (_) => setState(() => selectedMethod = 'Virtual Account SNAP BI'),
+                    selectedColor: BankSururiTheme.emeraldPrimary,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: !isQris ? Colors.white : BankSururiTheme.textDark,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => widget.onTopUpConfirmed(selectedAmount),
-              child: Text('Konfirmasi Setor \${widget.formatRupiah(selectedAmount)}'),
+            const SizedBox(height: 16),
+            if (isQris)
+              QrisPaymentCard(amountFormatted: widget.formatRupiah(selectedAmount))
+            else
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.black12),
+                ),
+                child: Row(
+                  children: const [
+                    Icon(Icons.account_balance, color: BankSururiTheme.emeraldPrimary, size: 20),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Setoran otomatis via SNAP BI Virtual Account (BSI, BCA Syariah, Mandiri, Muamalat).',
+                        style: TextStyle(fontSize: 11, color: BankSururiTheme.textDark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => widget.onTopUpConfirmed(selectedAmount, selectedMethod),
+                child: Text(
+                  isQris
+                      ? 'Saya Sudah Bayar ${widget.formatRupiah(selectedAmount)}'
+                      : 'Konfirmasi Setor ${widget.formatRupiah(selectedAmount)}',
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 /// ============================================================================
-/// 12. MODAL: KONFIRMASI PELUNASAN OPEN API SNAP BI
+/// 12. MODAL: KONFIRMASI PELUNASAN OPEN API SNAP BI & QRIS
 /// ============================================================================
 
-class BookingSnapBiSheet extends StatelessWidget {
+class BookingSnapBiSheet extends StatefulWidget {
   final TravelPackage pkg;
   final double userSaldo;
   final String Function(double) formatRupiah;
-  final VoidCallback onConfirmBooking;
+  final Function(String) onConfirmBooking;
 
   const BookingSnapBiSheet({
     super.key,
@@ -2852,10 +3049,22 @@ class BookingSnapBiSheet extends StatelessWidget {
   });
 
   @override
+  State<BookingSnapBiSheet> createState() => _BookingSnapBiSheetState();
+}
+
+class _BookingSnapBiSheetState extends State<BookingSnapBiSheet> {
+  String paymentMethod = 'SALDO'; // 'SALDO' | 'QRIS'
+
+  @override
   Widget build(BuildContext context) {
-    final bool isCukup = userSaldo >= pkg.price;
+    final bool isCukup = widget.userSaldo >= widget.pkg.price;
+    final bool isQris = paymentMethod == 'QRIS';
+    final bool canPay = isQris || isCukup;
 
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.9,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -2864,97 +3073,138 @@ class BookingSnapBiSheet extends StatelessWidget {
         ),
       ),
       padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: BankSururiTheme.emeraldPrimary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.api, color: BankSururiTheme.emeraldPrimary, size: 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text('Pelunasan Open API SNAP BI', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text('Standar Bank Indonesia & Terverifikasi SISKOPATUH', style: TextStyle(fontSize: 11, color: BankSururiTheme.textMuted)),
-                ],
-              ),
-            ],
-          ),
-          const Divider(height: 24),
-          Text(pkg.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 4),
-          Text('\${pkg.agencyName} (\${pkg.ppiuLicense})', style: const TextStyle(fontSize: 12, color: BankSururiTheme.textMuted)),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
             ),
-            child: Column(
+            const SizedBox(height: 16),
+            Row(
               children: [
-                _buildRowItem('Biaya Paket All-In', formatRupiah(pkg.price)),
-                const SizedBox(height: 8),
-                _buildRowItem('Biaya Administrasi SNAP BI', 'Rp 0 (GRATIS)'),
-                const Divider(height: 16),
-                _buildRowItem(
-                  'Saldo Tabungan Anda',
-                  formatRupiah(userSaldo),
-                  isBold: true,
-                  color: isCukup ? BankSururiTheme.emeraldPrimary : Colors.red,
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: BankSururiTheme.emeraldPrimary.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.api, color: BankSururiTheme.emeraldPrimary, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text('Pelunasan Open API SNAP BI', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text('Standar Bank Indonesia & Terverifikasi SISKOPATUH', style: TextStyle(fontSize: 11, color: BankSururiTheme.textMuted)),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          if (!isCukup)
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: const [
-                  Icon(Icons.warning_amber, color: Colors.red, size: 20),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Saldo Anda belum mencukupi. Top up terlebih dahulu untuk menyelesaikan booking.',
-                      style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w600),
+            const Divider(height: 24),
+            Text(widget.pkg.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 4),
+            Text('${widget.pkg.agencyName} (${widget.pkg.ppiuLicense})', style: const TextStyle(fontSize: 12, color: BankSururiTheme.textMuted)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Saldo Tabungan')),
+                    selected: !isQris,
+                    onSelected: (_) => setState(() => paymentMethod = 'SALDO'),
+                    selectedColor: BankSururiTheme.emeraldPrimary,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: !isQris ? Colors.white : BankSururiTheme.textDark,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('QRIS Bank Sururi')),
+                    selected: isQris,
+                    onSelected: (_) => setState(() => paymentMethod = 'QRIS'),
+                    selectedColor: BankSururiTheme.emeraldPrimary,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: isQris ? Colors.white : BankSururiTheme.textDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  _buildRowItem('Biaya Paket All-In', widget.formatRupiah(widget.pkg.price)),
+                  const SizedBox(height: 8),
+                  _buildRowItem('Biaya Administrasi SNAP BI / QRIS', 'Rp 0 (GRATIS)'),
+                  if (!isQris) ...[
+                    const Divider(height: 16),
+                    _buildRowItem(
+                      'Saldo Tabungan Anda',
+                      widget.formatRupiah(widget.userSaldo),
+                      isBold: true,
+                      color: isCukup ? BankSururiTheme.emeraldPrimary : Colors.red,
+                    ),
+                  ],
                 ],
               ),
             ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: isCukup ? onConfirmBooking : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isCukup ? BankSururiTheme.emeraldPrimary : Colors.grey,
+            const SizedBox(height: 14),
+            if (isQris)
+              QrisPaymentCard(
+                amountFormatted: widget.formatRupiah(widget.pkg.price),
+                subtitle: 'Scan kode QRIS di atas untuk pelunasan langsung paket umroh.',
+              )
+            else if (!isCukup)
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.red.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: const [
+                    Icon(Icons.warning_amber, color: Colors.red, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Saldo Anda belum mencukupi. Anda dapat Top Up dahulu atau pilih metode QRIS Bank Sururi di atas.',
+                        style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: const Text('Bayar & Booking via SNAP BI'),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: canPay ? () => widget.onConfirmBooking(paymentMethod) : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: canPay ? BankSururiTheme.emeraldPrimary : Colors.grey,
+                ),
+                child: Text(isQris ? 'Konfirmasi Bayar QRIS & Terbitkan E-Voucher' : 'Bayar & Booking via SNAP BI'),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

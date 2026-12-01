@@ -92,20 +92,29 @@ export default function App() {
     }));
   };
 
-  // Handler: Konfirmasi Booking SNAP BI
-  const handleExecuteBooking = (pkg: TravelPackage) => {
-    if (user.saldoUtama < pkg.price) return;
-
-    const newSaldo = user.saldoUtama - pkg.price;
-    setUser((prev) => ({
-      ...prev,
-      saldoUtama: newSaldo,
-    }));
+  // Handler: Konfirmasi Booking SNAP BI atau QRIS
+  const handleExecuteBooking = (pkg: TravelPackage, method: 'SALDO' | 'QRIS' = 'SALDO') => {
+    if (method === 'SALDO') {
+      if (user.saldoUtama < pkg.price) return;
+      const newSaldo = user.saldoUtama - pkg.price;
+      setUser((prev) => ({
+        ...prev,
+        saldoUtama: newSaldo,
+      }));
+    }
 
     const bookingId = `SRR-UMR-${Date.now().toString().slice(-6)}`;
     const pnrCode = `SV-${Math.random().toString(36).substring(2, 6).toUpperCase()}Q`;
     const siskopatuh = `SISKOPATUH-RI-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-    const snapRef = `SNAP-BI-DIRECT-${Date.now().toString().slice(-8)}`;
+    const snapRef =
+      method === 'QRIS'
+        ? `QRIS-ID1026647560154-${Date.now().toString().slice(-6)}`
+        : `SNAP-BI-DIRECT-${Date.now().toString().slice(-8)}`;
+
+    const paymentLabel =
+      method === 'QRIS'
+        ? 'QRIS Bank sururi, Service (NMID: ID1026647560154)'
+        : 'Open API SNAP BI Direct Debit';
 
     const voucher: EVoucher = {
       bookingId: bookingId,
@@ -120,7 +129,7 @@ export default function App() {
       flightDetail: pkg.flightType,
       hotelDetail: `${pkg.makkahHotel} & ${pkg.madinahHotel}`,
       totalPaid: pkg.price,
-      paymentMethod: 'Open API SNAP BI Direct Debit',
+      paymentMethod: paymentLabel,
       snapReference: snapRef,
       issuedAt: '16 Oktober 2026, 11:30 WIB',
       status: 'LUNAS',
@@ -136,8 +145,8 @@ export default function App() {
       date: 'Hari ini, Baru saja',
       amount: pkg.price,
       status: 'Berhasil',
-      referenceNo: `BK-SNAP-${Math.floor(100000 + Math.random() * 900000)}`,
-      description: `Pelunasan Umroh Terintegrasi SNAP BI`,
+      referenceNo: `${method === 'QRIS' ? 'QRIS' : 'BK-SNAP'}-${Math.floor(100000 + Math.random() * 900000)}`,
+      description: method === 'QRIS' ? 'Pelunasan Umroh via QRIS Bank Sururi' : 'Pelunasan Umroh Terintegrasi SNAP BI',
       category: 'Debit',
     };
 
